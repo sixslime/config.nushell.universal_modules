@@ -47,6 +47,14 @@ export def init [
     --upstream (-u): string,
     --license (-l): string,
 ] {
+    let allLicenseNames = ["none"] | append (ls $LICENSE_DIR | where type == 'file' | get name | each { path basename });
+    if ($license | is-not-empty) and ($license not-in $allLicenseNames) {
+        print $"(ansi red)\"($license)\" is not a valid license identifier.";
+        print $"available options are:";
+        print ($allLicenseNames | each {$"- ($in)"} | to text);
+        print -n (ansi reset);
+        return;
+    }
     if not ('.git' | path exists) {
         ^git init;
     }
@@ -54,13 +62,16 @@ export def init [
         print "this repo is already initialized (has existing branches)."
         return;
     };
+    let upstream = $upstream | default {
+        input "Set upstream (leave blank for none): "
+    };
     let license = $license | default {
-        let options = ["(none)"]
+        let options = ["none"]
         | append (ls $LICENSE_DIR | get name | each { path basename });
         $options | input list -f "Choose a license for this repository:"
     };
     let licenseSavePath: oneof<nothing, string> = match $license {
-        "(none)" => null,
+        "none" => null,
         "unlicense" => "UNLICENSE",
         _ => "LICENSE"
     };
@@ -71,6 +82,13 @@ export def init [
             ignore | input $"Enter license field '($field)': "
         }
         | save (pwd | path join $licenseSavePath);
+    };
+    if (glob ** -e ['**/.git/**'] -D | is-empty) {
+        const ghostFilename = "init.ghost";
+        "(placeholder init commit content)" | save $ghostFilename
+        ^git add -A;
+        ^git commit -am "init (ghost)";
+        rm $ghostFilename;
     };
     ^git add -A;
     ^git commit -am init;
