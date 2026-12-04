@@ -72,7 +72,7 @@ export def init [
     };
     let licenseSavePath: oneof<nothing, string> = match $license {
         "none" => null,
-        "unlicense" => "UNLICENSE",
+        "unlicense" => "UNLICENSE.md",
         _ => "LICENSE"
     };
     if ($licenseSavePath | is-not-empty) {
