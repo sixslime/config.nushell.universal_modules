@@ -1,6 +1,11 @@
 
 use ../ergo *;
 use lib.nu *;
+use ../str-util [
+    "str capture"
+];
+
+const LICENSE_DIR = path self ./licenses;
 
 export def get-upstream []: nothing -> oneof<nothing, string> {
     getUpstream
@@ -26,10 +31,52 @@ export def get-diff [from: string= 'HEAD', to?: string]: nothing -> oneof<nothin
     getDiff $from $to
 }
 
+export def get-toplevel []: nothing -> string {
+    ^git rev-parse --show-toplevel
+}
+
 export def chmod [
     path: string,
     xflag = true,
 ] {
     let chmodArg = if $xflag { "+x" } else { "-x" };
-    ^git add --chmod=$chmodArg $path
+    ^git add --chmod ($chmodArg) $path
+}
+
+export def init [
+    --upstream (-u): string,
+    --license (-l): string,
+] {
+    if not ('.git' | path exists) {
+        ^git init;
+    }
+    if (^git branch | is-not-empty) {
+        print "this repo is already initialized (has existing branches)."
+        return;
+    };
+    let license = $license | default {
+        let options = ["(none)"]
+        | append (ls $LICENSE_DIR | get name | each { path basename });
+        $options | input list -f "Choose a license for this repository:"
+    };
+    let licenseSavePath: oneof<nothing, string> = match $license {
+        "(none)" => null,
+        "unlicense" => "UNLICENSE",
+        _ => "LICENSE"
+    };
+    if ($licenseSavePath | is-not-empty) {
+        open ($LICENSE_DIR | path join $license)
+        | str capture '||' '||' {
+            let field = $in;
+            ignore | input $"Enter license field '($field)': "
+        }
+        | save (pwd | path join $licenseSavePath);
+    };
+    ^git add -A;
+    ^git commit -am init;
+    ^git branch -M main;
+    if ($upstream | is-not-empty) {
+        ^git remote add origin $upstream;
+        ^git push -u origin main;
+    };
 }
