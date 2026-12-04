@@ -19,3 +19,7 @@ export use ../fs [
 ];
 
 export use ../ergo *;
+
+export use ../str-util [
+    "str capture",
+];
